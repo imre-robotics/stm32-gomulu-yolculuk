@@ -21,7 +21,7 @@ Bu repo, STM32 mikrodenetleyicilerle gömülü yazılım öğrenirken yaptığı
 
 | # | Proje | Konu | Öğrendiklerim |
 | --- | --- | --- | --- |
-| 2 | [gorev1_for](gorev1_for/) | Değişken, `for` döngüsü | Global ve yerel değişken, `for` döngüsünün çalışma sırası, port ve pin mantığı, derleme hatası okuma |
+| 1 | [gorev1_for](gorev1_for/) | Değişken, `for` döngüsü | Global ve yerel değişken, `for` döngüsünün çalışma sırası, port ve pin mantığı, derleme hatası okuma |
 
 Çalışma notlarım: [NOTLAR.md](NOTLAR.md)
 
