@@ -1,0 +1,24 @@
+# STM32CubeIDE workspace ayarları
+.metadata/
+RemoteSystemsTempFiles/
+
+# Derleme çıktıları
+**/Debug/
+**/Release/
+*.o
+*.d
+*.su
+*.cyclo
+*.elf
+*.map
+*.list
+*.bin
+*.hex
+
+# Bilgisayara özel IDE ayarları
+**/.settings/
+*.launch
+
+# Geçici dosyalar
+*.ioc.bak
+*~
