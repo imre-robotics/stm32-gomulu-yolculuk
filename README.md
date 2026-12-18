@@ -22,6 +22,7 @@ Bu repo, STM32 mikrodenetleyicilerle gömülü yazılım öğrenirken yaptığı
 | # | Proje | Konu | Öğrendiklerim |
 | --- | --- | --- | --- |
 | 1 | [gorev1_for](gorev1_for/) | Değişken, `for` döngüsü | Global ve yerel değişken, `for` döngüsünün çalışma sırası, port ve pin mantığı, derleme hatası okuma |
+| 2 | [gorev2_if](gorev2_if/) | Buton okuma, `if / else` | `HAL_GPIO_ReadPin`, enum (`GPIO_PinState`), `=` ve `==` farkı, aktif düşük buton, polling |
 
 Çalışma notlarım: [NOTLAR.md](NOTLAR.md)
 
@@ -34,7 +35,7 @@ Bu repo, STM32 mikrodenetleyicilerle gömülü yazılım öğrenirken yaptığı
 ## Yol haritası
 
 - [x] GPIO: LED
-- [ ] GPIO: buton
+- [x] GPIO: buton
 - [ ] Timer ve interrupt
 - [ ] UART ile bilgisayara veri gönderme
 - [ ] ADC ve PWM

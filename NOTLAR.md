@@ -1,8 +1,8 @@
 # STM32 Gömülü Yazılım Çalışma Notları
 
-Mustafa Ali İmre · son güncelleme: 16 Aralık 2026
+Mustafa Ali İmre · son güncelleme: 18 Aralık 2026
 
-Bölümler öğrendiğimiz sırayla dizildi: önce temel kavramlar (Ders 1-2), sonra CubeIDE ve CubeMX'te bir projenin adımları (Ders 3), Nucleo-F446RE ile ilk gerçek yükleme (Ders 4), elle kod yazılan ilk görev (Görev 1), en sonda tekrar, yol haritası ve sektöre hazırlık.
+Bölümler öğrendiğimiz sırayla dizildi: önce temel kavramlar (Ders 1-2), sonra CubeIDE ve CubeMX'te bir projenin adımları (Ders 3), Nucleo-F446RE ile ilk gerçek yükleme (Ders 4), elle kod yazılan ilk görevler (Görev 1: for, Görev 2: if/else ile buton), en sonda tekrar, yol haritası ve sektöre hazırlık.
 
 ## 1. Temel kavramlar (Ders 1 ve 2)
 
@@ -861,7 +861,206 @@ while (1) ──► for başlar: i = 0
 
   90 MHz de geçerli bir hız, sınır aşılmadı. Mantık hatası; derleyici değil dikkatli göz yakalar.
 
-## 15. Yol haritası
+## 15. Görev 2: if/else ile buton ve LED
+
+Butona basılıyken LED yanıyor, bırakınca sönüyor. Bu görevde pinden okuma (`HAL_GPIO_ReadPin`), `if / else`, `==` ile `=` farkı, aktif düşük buton ve polling öğrenildi.
+
+### Görev tanımı (tekrar için)
+
+- [ ] Sıfırdan proje: `gorev2_if`. Kurulum Bölüm 13’teki Nucleo kontrol listesiyle aynı, ek olarak:
+- [ ] **PC13** → sol tık → **GPIO\_Input** (varsayılanı kesme modu, GPIO\_EXTI13). Etiketin **B1** kaldığını kontrol et.
+- [ ] **System Core → GPIO** → PC13: Input mode, **No pull-up and no pull-down**.
+- [ ] Kodu `USER CODE BEGIN 3` altına elle yaz, derle, yükle, test et.
+
+```c
+/* USER CODE BEGIN 3 */
+GPIO_PinState buton = HAL_GPIO_ReadPin(B1_GPIO_Port, B1_Pin);   // butonu oku
+
+if (buton == GPIO_PIN_RESET)      // 0 okunduysa → basılı
+{
+  HAL_GPIO_WritePin(LD2_GPIO_Port, LD2_Pin, GPIO_PIN_SET);      // yak
+}
+else                              // 1 okunduysa → basılı değil
+{
+  HAL_GPIO_WritePin(LD2_GPIO_Port, LD2_Pin, GPIO_PIN_RESET);    // söndür
+}
+```
+
+### Karşılaştığım sorun: /P yine /4’te kaldı
+
+Görev 1’deki hatanın aynısı: /P kutusu /4 → HCLK 90 MHz, APB1 22.5, APB2 45. CubeMX bu kutuyu varsayılan olarak /4 getiriyor olabilir.
+
+**Son kontrol (sanity check) alışkanlığı:** Clock ayarı bitince tek bir kutuya bak: **HCLK = 180 mi?** Değilse /P’ye bak. Kodda kontrol: `RCC_OscInitStruct.PLL.PLLP = RCC_PLLP_DIV2;`
+
+### CubeMX ayarının koddaki karşılığı
+
+|  | Görev 1 | Görev 2 |
+| --- | --- | --- |
+| B1’in modu (`MX_GPIO_Init`) | `GPIO_MODE_IT_FALLING` (kesme) | `GPIO_MODE_INPUT` (düz giriş) |
+
+```c
+/*Configure GPIO pin : B1_Pin */
+GPIO_InitStruct.Pin  = B1_Pin;            // hangi pin?      → 13
+GPIO_InitStruct.Mode = GPIO_MODE_INPUT;   // ne iş yapacak?  → giriş
+GPIO_InitStruct.Pull = GPIO_NOPULL;       // iç direnç?      → yok (kartta var)
+HAL_GPIO_Init(B1_GPIO_Port, &GPIO_InitStruct);   // ayarları C portuna uygula
+```
+
+`GPIO_InitStruct` bir **struct**, yani bir ayar formu: önce kutucuklar doldurulur (Pin, Mode, Pull), sonra `HAL_GPIO_Init` ile form çipe teslim edilir.
+
+**`static void MX_GPIO_Init(void)`:** Baştaki `void` = fonksiyon geriye değer döndürmüyor. Parantez içindeki `void` = parametre almıyor.
+
+**main.h:** `#define B1_Pin GPIO_PIN_13` ve `#define B1_GPIO_Port GPIOC` → B1 = PC13 (C apartmanı, 13 numaralı daire).
+
+### Elektrik: buton neden basılınca 0 veriyor?
+
+```
+   3.3 V
+     │
+    [R]  ← direnç (kartın üstünde, pull-up)
+     │
+     ├────────► PC13 (çipin girişi)
+     │
+   [B1]  ← buton
+     │
+    GND (0 V)
+```
+
+| Buton | Ne oluyor? | PC13 okur |
+| --- | --- | --- |
+| Boşta | Direnç pini 3.3 V’a çekiyor | **1** |
+| Basılı | Buton pini toprağa bağlıyor | **0** |
+
+Buna **aktif düşük (active low)** denir. CubeMX’te “No pull” seçilmesinin sebebi: direnç kartta zaten var. Bağlı olmayan bir giriş pini havada kalır (floating) ve rastgele 0/1 okur; pull-up/pull-down direnci bunu önler.
+
+|  | LED (PA5) | Buton (PC13) |
+| --- | --- | --- |
+| Mod | Output | Input |
+| Yön | Çip → dışarı | Dışarı → çip |
+| Kodda | `WritePin` (yaz) | `ReadPin` (oku) |
+| Aktiflik | Aktif yüksek (1 = yanar) | Aktif düşük (0 = basılı) |
+
+### Kodun satır satır açıklaması
+
+**`GPIO_PinState buton = HAL_GPIO_ReadPin(B1_GPIO_Port, B1_Pin);`**
+
+Cümle olarak: *“C portunun 13. pinini oku, sonucu `buton` adlı kutuya koy.”*
+
+| Parça | Anlamı |
+| --- | --- |
+| `GPIO_PinState` | Tip, bir **enum**: sadece `GPIO_PIN_RESET` (0) ya da `GPIO_PIN_SET` (1) |
+| `buton` | Değişkenin adı |
+| `HAL_GPIO_ReadPin(port, pin)` | Pinin o anki değerini okur ve geri döndürür |
+| `=` | Okunan değeri değişkene koy (atama) |
+
+Enum’un HAL’daki tanımı (`stm32f4xx_hal_gpio.h`):
+
+```c
+typedef enum
+{
+  GPIO_PIN_RESET = 0,
+  GPIO_PIN_SET          // otomatik olarak 1
+} GPIO_PinState;
+```
+
+`buton == 0` yerine `buton == GPIO_PIN_RESET` yazmak niyeti okunur kılar.
+
+**`HAL_GPIO_ReadPin` içeride ne yapıyor?** (Üzerine Ctrl + tıkla)
+
+```c
+GPIO_PinState HAL_GPIO_ReadPin(GPIO_TypeDef* GPIOx, uint16_t GPIO_Pin)
+{
+  GPIO_PinState bitstatus;
+  if ((GPIOx->IDR & GPIO_Pin) != (uint32_t)GPIO_PIN_RESET)
+  {
+    bitstatus = GPIO_PIN_SET;
+  }
+  else
+  {
+    bitstatus = GPIO_PIN_RESET;
+  }
+  return bitstatus;
+}
+```
+
+| Parça | Anlamı |
+| --- | --- |
+| `GPIOx->IDR` | Input Data Register: portun 16 pininin o anki durumu, her bit bir pin |
+| `GPIO_Pin` | `GPIO_PIN_13` = `1 << 13`, maske |
+| `IDR & GPIO_Pin` | Ders 2’deki **“biti oku” kalıbı**: AND ile sadece 13. bite bak |
+| `!= 0` | Sonuç 0 değilse bit 1 |
+| `return bitstatus;` | Değeri çağıran yere geri döndür |
+
+Kağıtta çözülen `if (giris & (1 << 5))` alıştırması HAL’ın içinde birebir böyle kullanılıyor.
+
+|  | WritePin | ReadPin |
+| --- | --- | --- |
+| Ne yapar? | Pine yazar | Pinden okur |
+| Parametre | Port, pin, durum (3) | Port, pin (2) |
+| Geri döndürür mü? | Hayır (`void`) | Evet (`GPIO_PinState`) |
+| Register | BSRR | IDR |
+
+**`if (buton == GPIO_PIN_RESET) { ... } else { ... }`**
+
+`if` = “eğer”, `else` = “değilse”. Koşul doğruysa ilk blok, yanlışsa `else` bloğu çalışır; ikisinden **sadece biri** çalışır.
+
+| Yazım | Adı | Anlamı |
+| --- | --- | --- |
+| `=` | Atama | Sağdakini soldakine koy |
+| `==` | Karşılaştırma | İkisi eşit mi? (doğru/yanlış) |
+
+**Klasik tuzak:** `if (buton = GPIO_PIN_RESET)` yazılırsa `buton`’a 0 konur, ifadenin değeri 0 = yanlış olur ve `if` her seferinde `else`’e gider; LED hiç yanmaz. Derleyici genelde sadece **uyarı** verir, kod derlenir ve sessizce yanlış çalışır.
+
+**Ters eşleşme:** Buton basılıyken 0 okunuyor ama LED’e 1 yazılıyor. Buton aktif düşük, LED aktif yüksek; kod iki dünya arasında çevirmen.
+
+| Buton | Okunan | LED’e yazılan |
+| --- | --- | --- |
+| Basılı | `GPIO_PIN_RESET` (0) | `GPIO_PIN_SET` → yanar |
+| Boşta | `GPIO_PIN_SET` (1) | `GPIO_PIN_RESET` → söner |
+
+**`buton` nerede yaşıyor?** `while(1)` içinde tanımlandığı için **yerel**: stack’te, her turda yeniden oluşur ve tur bitince yok olur. Görev 1’deki `yanma_sayisi` ise global idi.
+
+### Polling
+
+```
+while (1) ─► IDR'yi oku (13. bit) ─► buton == 0 mı?
+   ▲                                    │
+   │                    evet ◄──────────┴──────────► hayır
+   │                     │                             │
+   │              BSRR: PA5 = 1                 BSRR: PA5 = 0
+   └─────────────────────┴─────────────────────────────┘
+```
+
+Döngüde `HAL_Delay` olmadığı için saniyede milyonlarca kez dönüp butonu soruyor: “Basıldın mı?” Buna **polling (sürekli sorgulama)** denir. Basit ve güvenilir, ama işlemci bütün zamanını butona bakarak geçirir. **Interrupt** bunun tersi: “Sen işini yap, basılınca ben haber veririm.” Görev 1’deki `GPIO_MODE_IT_FALLING` buydu.
+
+### Görev 2 analiz soruları
+
+- 1\. if içinde GPIO\_PIN\_RESET yerine GPIO\_PIN\_SET yazarsan?
+
+  LED ters çalışır: boştayken yanar, basılıyken söner. Çünkü boştaki buton 1 (SET) okur.
+- 2\. == yerine = yazarsan ne olur?
+
+  Derleyici genelde uyarı verir (Problems’te görülür). `buton`’a 0 atanır, koşul hep yanlış olur, LED hiç yanmaz.
+- 3\. if'e dokunmadan LED'i ters çalıştır (basılıyken sönsün).
+
+  İlk bloğa `GPIO_PIN_RESET`, else bloğuna `GPIO_PIN_SET` yaz.
+- 4\. Basılıyken LED yanıp sönsün, bırakınca sönük kalsın.
+
+  İlk bloğa `HAL_GPIO_TogglePin(LD2_GPIO_Port, LD2_Pin); HAL_Delay(100);`, else bloğu aynı kalır (RESET).
+- 5\. Buton boştayken PC13 neden 1 okur?
+
+  Karttaki pull-up direnci pini 3.3 V’a çeker. Basılınca buton pini toprağa bağlar ve 0 okunur (aktif düşük).
+- 6\. HAL\_GPIO\_ReadPin hangi register'ı okur, hangi Ders 2 kalıbını kullanır?
+
+  IDR’yi okur; `IDR & GPIO_PIN_13` ile “biti oku” (AND maske) kalıbını kullanır.
+- 7\. Polling nedir, dezavantajı ne?
+
+  Döngüde bir şeyi sürekli sorgulamak. İşlemci bütün zamanını sormakla geçirir; interrupt bunun alternatifi.
+- 8\. GPIO\_PinState nedir?
+
+  HAL’da tanımlı bir enum: GPIO\_PIN\_RESET = 0, GPIO\_PIN\_SET = 1.
+
+## 16. Yol haritası
 
 Yol altı fazdan oluşuyor: şu an Faz 0'dayız, kart gelince her konu kartta küçük bir uygulamayla işlenecek.
 
@@ -878,7 +1077,7 @@ Faz 1'in sonunda GitHub'da 5-6 çalışan uygulama olacak; staj başvuruları po
 | ISO 26262 | Fonksiyonel güvenlik standardı |
 | UDS | Arıza teşhis protokolü (servisin araca bağlanıp hata okuması) |
 
-## 16. Sıradaki fazların sözlüğü
+## 17. Sıradaki fazların sözlüğü
 
 Bu kelimeleri şimdilik sadece tanımak yeterli; her biri kart üzerinde uygulamayla oturacak.
 
@@ -962,7 +1161,7 @@ Timer frekansı = timer saati / ((PSC + 1) × (ARR + 1)). Örnek: 72 MHz / (7200
 | Entegrasyon testi | Ayrı ayrı çalışan kartların birlikte de doğru çalıştığını göstermek |
 | README | GitHub'da projeyi anlatan sayfa: ne yapar, nasıl bağlanır, nasıl çalıştırılır |
 
-## 17. Sektöre hazırlık
+## 18. Sektöre hazırlık
 
 Bir gömülü mühendisin zamanının en büyük kısmı kod yazmaya değil, "neden çalışmıyor?" sorusunu sistematik biçimde çözmeye gider.
 
@@ -993,7 +1192,7 @@ Bir gömülü mühendisin zamanının en büyük kısmı kod yazmaya değil, "ne
       uyari_v
   ```
 
-## 18. Yazılım dili: neye odaklanmalı?
+## 19. Yazılım dili: neye odaklanmalı?
 
 Gömülü yazılımın ana dili C; zamanın büyük kısmını C'ye ayır, Python'u yardımcı olarak öğren, C++'ı sonraya bırak.
 
